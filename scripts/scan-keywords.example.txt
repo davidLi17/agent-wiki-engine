@@ -1,0 +1,15 @@
+# 脱敏关键词表示例。复制到仓库外（例如 ~/.config/agent-wiki/scan-keywords.txt），换成你自己的词：
+#   python3 scripts/scan_sensitive.py --keywords ~/.config/agent-wiki/scan-keywords.txt
+# 每行一个词，不区分大小写按子串匹配；空行和 # 开头的行会被忽略。
+# 真实关键词表不要提交进仓库，否则关键词本身就随仓库公开了。
+
+# 公司、组织与内部域名
+example-corp
+intranet.example.com
+
+# 内部系统和项目代号
+project-codename
+
+# 真实姓名、账号与本机路径
+your-real-name
+your-work-email-prefix

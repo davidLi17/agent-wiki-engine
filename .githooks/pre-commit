@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+REPO="$(git rev-parse --show-toplevel)"
+exec python3 "$REPO/scripts/wiki.py" --repo "$REPO" check --staged

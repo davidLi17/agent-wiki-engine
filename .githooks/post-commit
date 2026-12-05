@@ -1,0 +1,10 @@
+#!/bin/sh
+set -u
+REPO="$(git rev-parse --show-toplevel)"
+if ! python3 "$REPO/scripts/wiki.py" --repo "$REPO" render --all --quiet; then
+  mkdir -p "$REPO/.local"
+  date "+%Y-%m-%dT%H:%M:%S%z" > "$REPO/.local/pending-render"
+  exit 0
+fi
+rm -f "$REPO/.local/pending-render"
+exit 0

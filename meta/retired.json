@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "retired": [
+    {
+      "anchor": "frontend.redux-default",
+      "source": "topics/web-frontend.md",
+      "sha256": "2803ad54c1cc884f1bb612af2c531680773bde8c356d4d1ae29226b222c08724",
+      "replacement": "frontend.state",
+      "reason": "页面改用服务端组件取数后，全局状态库不再默认引入",
+      "decided_at": "2026-10-12"
+    },
+    {
+      "anchor": "ops.ftp-deploy",
+      "source": "topics/ship-and-ops.md",
+      "sha256": "fd0510dba04c8bbdf542c858d1246b050eae450d3c50c19a8ff8dc5a3c57f473",
+      "replacement": "ops.deploy",
+      "reason": "部署改为容器镜像加托管平台，手动上传已停用",
+      "decided_at": "2026-11-03"
+    }
+  ]
+}

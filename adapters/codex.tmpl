@@ -1,0 +1,19 @@
+<!-- GENERATED FROM ~/.agent-wiki @ {{SHA}} | DO NOT EDIT DIRECTLY; EDIT ~/.agent-wiki/ AND RUN wiki.py render -->
+
+# 全局规则（Codex）
+
+本文件由 `{{WIKI_ROOT}}/` 自动渲染，当前机器路径为 `{{WIKI_ROOT}}`。只改源正文，不改本文件。
+
+{{CORE}}
+
+## 按需读取路由
+
+命中下表场景时，直接读取 `{{WIKI_ROOT}}/` 下的对应文件，一次一跳。
+
+{{INDEX}}
+
+## 写入规则
+
+- 用户说“记住这条”时，改 `{{WIKI_ROOT}}/` 下的源正文，运行 `python3 {{WIKI_ROOT}}/scripts/wiki.py upsert` 写入并提交。
+- 同主题已有条目时原位更新，不按日期追加新段。
+- 场景细则留在专题页，不复制回本入口。

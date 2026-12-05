@@ -1,0 +1,23 @@
+---
+trigger: always_on
+description: 全局核心偏好与 ~/.agent-wiki 按需知识库导航入口
+---
+
+<!-- GENERATED FROM ~/.agent-wiki @ {{SHA}} | DO NOT EDIT DIRECTLY; EDIT ~/.agent-wiki/ AND RUN wiki.py render -->
+
+# 全局规则（Antigravity）
+
+本文件由 `{{WIKI_ROOT}}/` 自动渲染，当前机器路径为 `{{WIKI_ROOT}}`。只改源正文，不改本文件。
+
+{{CORE}}
+
+## 按需读取路由
+
+命中下表场景时，直接读取 `{{WIKI_ROOT}}/` 下的对应文件，一次一跳。
+
+{{INDEX}}
+
+## 写入规则
+
+- 新经验只写入 `{{WIKI_ROOT}}/` 源正文，由 `wiki.py render` 生成本文件。
+- 不再手工维护 `config/rules/` 下的第二份规则副本。
