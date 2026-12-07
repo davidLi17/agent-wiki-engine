@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from wiki import SECRET_PATTERNS  # noqa: E402
 
 EXTRA_PATTERNS = (
+    (re.compile(r"[A-Za-z]:[\\/]Users[\\/][^\\/\s]+", re.IGNORECASE), "Windows 家目录绝对路径"),
     (re.compile(r"/Users/[A-Za-z0-9._-]+/"), "macOS 家目录绝对路径"),
     (re.compile(r"/home/[a-z0-9._-]+/"), "Linux 家目录绝对路径"),
 )

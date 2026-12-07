@@ -16,7 +16,7 @@ def run_wiki(args, env=None):
     if env:
         merged.update(env)
     return subprocess.run(
-        [sys.executable, str(WIKI)] + list(args),
+        [sys.executable, '-B', str(WIKI)] + list(args),
         capture_output=True,
         text=True,
         env=merged,
@@ -35,7 +35,7 @@ def strip_generated_line(text):
 class WikiTestCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name)
+        self.root = Path(self.tmp.name).resolve()
         self.repo = self.root / "wiki"
         self.home = self.root / "home"
         self.repo.mkdir()
@@ -69,6 +69,8 @@ class WikiTestCase(unittest.TestCase):
         )
 
         self.proc_env = os.environ.copy()
+        self.proc_env.update(PYTHONPATH=str(STAGING / 'src'), PYTHONUTF8='1',
+                             PYTHONIOENCODING='utf-8', PYTHONDONTWRITEBYTECODE='1')
         self.proc_env["AGENT_WIKI_HOME"] = str(self.home)
         # 子进程（含 git hook）的 HOME 也指向临时目录，任何默认路径都写不到真实家目录。
         self.proc_env["HOME"] = str(self.home)

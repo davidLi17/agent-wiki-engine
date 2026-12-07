@@ -68,5 +68,12 @@
   "dream": {
     "target": "wiki",
     "window_days": 30
+  },
+  "checks": {
+    "binary_assets": [
+      "docs/guarantees.png",
+      "docs/overview.png",
+      "docs/write-and-render.png"
+    ]
   }
 }

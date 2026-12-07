@@ -45,6 +45,8 @@ class EndToEndRenderTest(unittest.TestCase):
         (self.repo / ".gitignore").write_text(".local/\n__pycache__/\n", encoding="utf-8")
 
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("AGENT_WIKI_")}
+        self.env.update(PYTHONPATH=str(ROOT / 'src'), PYTHONUTF8='1',
+                        PYTHONIOENCODING='utf-8', PYTHONDONTWRITEBYTECODE='1')
         self.env["HOME"] = str(self.fake_home)
         self.git("init", "-q")
         self.git("config", "user.email", "tester@example.com")
@@ -63,7 +65,7 @@ class EndToEndRenderTest(unittest.TestCase):
                               capture_output=True, text=True, env=self.env)
 
     def wiki(self, *args):
-        cmd = [sys.executable, str(WIKI), "--repo", str(self.repo), "--target-root", str(self.target_root)]
+        cmd = [sys.executable, '-B', str(WIKI), "--repo", str(self.repo), "--target-root", str(self.target_root)]
         return subprocess.run(cmd + list(args), capture_output=True, text=True, env=self.env)
 
     def snapshot(self):
