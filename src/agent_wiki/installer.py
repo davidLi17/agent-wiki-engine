@@ -18,11 +18,9 @@ def install(bin_dir=None, force=False, status=False):
         escape = lambda p: str(p).replace('%', '%%')
         content = ('@echo off\nsetlocal DisableDelayedExpansion\nrem ' + MARKER + '\n'
                    'set "PYTHONUTF8=1"\nset "PYTHONIOENCODING=utf-8"\nset "PYTHONDONTWRITEBYTECODE=1"\n'
-                   'for /f "tokens=2 delims=:" %%a in (\'chcp\') do set "_wiki_cp=%%a"\n'
-                   'chcp 65001 >nul\n'
                    'set "PYTHONPATH=' + escape(source) + ';%PYTHONPATH%"\n'
                    '"' + escape(sys.executable) + '" -B -m agent_wiki %*\n'
-                   'set "_wiki_rc=%errorlevel%"\nchcp %_wiki_cp% >nul\nexit /b %_wiki_rc%\n')
+                   'exit /b %errorlevel%\n')
     else:
         content = ('#!/bin/sh\n# ' + MARKER + '\nexport PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1\n'
                    'export PYTHONPATH=' + shlex.quote(str(source)) + '${PYTHONPATH:+:"$PYTHONPATH"}\n'

@@ -387,6 +387,8 @@ class CliTest(unittest.TestCase):
         data = self.ok('install-bin', '--bin-dir', str(folder))
         self.assertTrue(self.ok('install-bin', '--bin-dir', str(folder), '--status')['installed'])
         launcher = Path(data['path'])
+        if os.name == 'nt':
+            self.assertNotIn('chcp', launcher.read_text(encoding='utf-8').lower())
         command = [str(launcher), 'rendr', '--json']
         result = subprocess.run(command, env=self.env, cwd=self.base, capture_output=True, text=True, encoding='utf-8')
         self.assertEqual(result.returncode, 2)
