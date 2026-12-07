@@ -1,4 +1,5 @@
 #!/bin/sh
 set -eu
 REPO="$(git rev-parse --show-toplevel)"
-exec python3 "$REPO/scripts/wiki.py" --repo "$REPO" check --staged
+export PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1
+exec python -B "$REPO/scripts/wiki.py" --repo "$REPO" check --staged

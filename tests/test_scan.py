@@ -19,6 +19,8 @@ class ScanSensitiveTest(unittest.TestCase):
         self.keywords = Path(self.tmp.name) / "keywords.txt"
         self.keywords.write_text("# 注释\nacme-secret-project\n\n", encoding="utf-8")
         self.env = dict(os.environ, HOME=self.tmp.name)
+        self.env.update(PYTHONPATH=str(ROOT / 'src'), PYTHONUTF8='1',
+                        PYTHONIOENCODING='utf-8', PYTHONDONTWRITEBYTECODE='1')
         self.git("init", "-q")
         self.git("config", "user.name", "tester")
         self.git("config", "user.email", "tester@example.com")
@@ -38,7 +40,7 @@ class ScanSensitiveTest(unittest.TestCase):
         self.git("commit", "-q", "-m", message)
 
     def scan(self, *extra):
-        cmd = [sys.executable, str(SCAN), "--repo", str(self.repo), "--keywords", str(self.keywords)]
+        cmd = [sys.executable, '-B', str(SCAN), "--repo", str(self.repo), "--keywords", str(self.keywords)]
         return subprocess.run(cmd + list(extra), capture_output=True, text=True, env=self.env)
 
     def test_clean_repo_passes(self):
