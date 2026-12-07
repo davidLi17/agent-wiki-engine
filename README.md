@@ -29,6 +29,21 @@ agent-wiki-engine 的做法：规则只在一个 git 仓库里维护一份，按
 
 ## 设计全景
 
+![agent-wiki-engine：一份规则，四端同步](docs/overview.png)
+
+**整体**：规则只在一个 git 仓库里维护一份，`wiki.py` 负责校验、渲染和原位更新，四个客户端的常驻入口都由它自动生成。
+
+![一次「记住这条」是怎么走完的](docs/write-and-render.png)
+
+**展开**：一条新规则按锚点写进源正文，提交前跑 `check`，不通过就拒绝提交；提交后渲染四端入口，任一入口超出上限或指纹对不上，整次放弃并保留现场，全部通过才原子写入。客户端平时只读常驻入口，命中路由表时再去读对应的专题页。
+
+![四条保证，换来更薄的常驻入口](docs/guarantees.png)
+
+**收束**：这四条保证让常驻入口可以放心地只留核心规则和路由表，专题细则按需读取。
+
+<details>
+<summary>文字版流程图（Mermaid）</summary>
+
 ```mermaid
 flowchart TB
     subgraph S["单一源正文（git 仓库）"]
@@ -56,6 +71,8 @@ flowchart TB
     C3 -.-> T
     C4 -.-> T
 ```
+
+</details>
 
 ## 三条命令跑通演示
 
