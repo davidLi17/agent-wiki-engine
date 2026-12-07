@@ -1,4 +1,4 @@
-"""端到端测试：用仓库自带的示例正文，渲染到临时目录并核对三端产物。
+"""端到端测试：用仓库自带的示例正文，渲染到临时目录并核对四端产物。
 
 所有子进程的 HOME 都指向临时目录，渲染根目录用 --target-root 显式传入，
 测试最后还会确认临时 HOME 里没有被写入任何文件。
@@ -20,7 +20,9 @@ DEFAULT_TARGETS = {
     "codex": Path(".codex") / "AGENTS.md",
     "claude": Path(".claude") / "CLAUDE.md",
     "agy": Path(".gemini") / "config" / "rules" / "agent-wiki-core.md",
+    "dsh": Path(".dsh") / "AGENTS.md",
 }
+DSH_SECTION = "## DSH 工具使用提示（每轮注入，DSH 专用）"
 
 
 class EndToEndRenderTest(unittest.TestCase):
@@ -67,18 +69,34 @@ class EndToEndRenderTest(unittest.TestCase):
     def snapshot(self):
         return {name: (self.target_root / rel).read_bytes() for name, rel in DEFAULT_TARGETS.items()}
 
-    def set_targets(self, targets):
+    def policy(self):
+        return json.loads((self.repo / "meta" / "policy.json").read_text(encoding="utf-8"))
+
+    def save_policy(self, policy):
         path = self.repo / "meta" / "policy.json"
-        policy = json.loads(path.read_text(encoding="utf-8"))
-        policy["render"]["targets"] = targets
         path.write_text(json.dumps(policy, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def set_targets(self, targets):
+        policy = self.policy()
+        policy["render"]["targets"] = targets
+        self.save_policy(policy)
+
+    def limits_for(self, name):
+        render = self.policy()["render"]
+        own = render.get("clients", {}).get(name, {})
+        return (own.get("entry_max_lines", render["entry_max_lines"]),
+                own.get("entry_max_bytes", render["entry_max_bytes"]))
+
+    def assert_nothing_written(self):
+        written = [p for p in self.target_root.rglob("*") if p.is_file()] if self.target_root.exists() else []
+        self.assertEqual(written, [])
 
     def test_example_corpus_passes_check(self):
         result = self.wiki("check")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("check ok", result.stdout)
 
-    def test_render_three_clients_to_temp_root(self):
+    def test_render_four_clients_to_temp_root(self):
         result = self.wiki("render", "--all")
         self.assertEqual(result.returncode, 0, result.stderr)
         sha = self.git("rev-parse", "--short", "HEAD").stdout.strip()
@@ -92,9 +110,17 @@ class EndToEndRenderTest(unittest.TestCase):
             self.assertIn(str(self.repo), text)
             self.assertIn("### core.style · 沟通方式", text)
             self.assertIn("| 部署、容器、数据库迁移、备份、密钥、监控 | topics/ship-and-ops.md |", text)
-            self.assertLessEqual(len(text.splitlines()), 65, name)
+            line_limit, byte_limit = self.limits_for(name)
+            self.assertLessEqual(len(text.splitlines()), line_limit, name)
+            self.assertLessEqual(len(text.encode("utf-8")), byte_limit, name)
+            # 只有 DSH 入口带固定的工具使用提示段落。
+            self.assertEqual(DSH_SECTION in text, name == "dsh", name)
         agy = (self.target_root / DEFAULT_TARGETS["agy"]).read_text(encoding="utf-8")
         self.assertTrue(agy.startswith("---\ntrigger: always_on\n"))
+        dsh = (self.target_root / DEFAULT_TARGETS["dsh"]).read_text(encoding="utf-8")
+        self.assertIn("# 全局规则（DSH）", dsh)
+        self.assertLess(dsh.index("### core.memory"), dsh.index(DSH_SECTION))
+        self.assertLess(dsh.index(DSH_SECTION), dsh.index("### index.routing"))
 
         state = json.loads((self.repo / ".local" / "render-state.json").read_text(encoding="utf-8"))
         self.assertEqual(state["source_sha"], sha)
@@ -126,8 +152,8 @@ class EndToEndRenderTest(unittest.TestCase):
         self.assertIn(str(claude), result.stderr)
         self.assertEqual(claude.read_bytes(), edited)
         after = self.snapshot()
-        self.assertEqual(after["codex"], before["codex"])
-        self.assertEqual(after["agy"], before["agy"])
+        for name in ("codex", "agy", "dsh"):
+            self.assertEqual(after[name], before[name], name)
 
     def test_first_render_keeps_existing_foreign_file_until_adopted(self):
         claude = self.target_root / DEFAULT_TARGETS["claude"]
@@ -143,6 +169,42 @@ class EndToEndRenderTest(unittest.TestCase):
         result = self.wiki("render", "--all", "--adopt-existing")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("### core.style", claude.read_text(encoding="utf-8"))
+
+    def test_client_limit_exceeded_rejects_render(self):
+        for key, value, fragment in (("entry_max_lines", 10, "dsh 入口"), ("entry_max_bytes", 200, "dsh 入口体积")):
+            policy = self.policy()
+            policy["render"]["clients"] = {"dsh": {key: value}}
+            self.save_policy(policy)
+            result = self.wiki("render", "--all")
+            self.assertNotEqual(result.returncode, 0, key)
+            self.assertIn(fragment, result.stderr)
+            self.assertIn("超过上限 %d" % value, result.stderr)
+            # 一个入口超限，四个入口都不写。
+            self.assert_nothing_written()
+
+    def test_client_limit_overrides_global_limit(self):
+        # 先按示例配置渲染一次，量出各入口实际体积。
+        self.assertEqual(self.wiki("render", "--all").returncode, 0)
+        sizes = {name: len(data) for name, data in self.snapshot().items()}
+        shared_max = max(size for name, size in sizes.items() if name != "dsh")
+        self.assertGreater(sizes["dsh"], shared_max, "DSH 入口多一段工具提示，应比其他入口大")
+        shutil.rmtree(self.target_root)
+        (self.repo / ".local" / "render-state.json").unlink()
+
+        policy = self.policy()
+        policy["render"]["entry_max_bytes"] = shared_max
+        policy["render"]["clients"] = {}
+        self.save_policy(policy)
+        result = self.wiki("render", "--all")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("dsh 入口体积 %d 字节超过上限 %d" % (sizes["dsh"], shared_max), result.stderr)
+        self.assert_nothing_written()
+
+        policy["render"]["clients"] = {"dsh": {"entry_max_bytes": sizes["dsh"]}}
+        self.save_policy(policy)
+        result = self.wiki("render", "--all")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual({name: len(data) for name, data in self.snapshot().items()}, sizes)
 
     def test_custom_targets_from_policy(self):
         self.set_targets({"claude": "agents/claude/CLAUDE.md"})

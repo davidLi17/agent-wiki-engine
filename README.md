@@ -1,18 +1,18 @@
 # agent-wiki-engine
 
-一份规则源正文，渲染成多个 AI 编程客户端各自的常驻规则入口。目前内置 Codex、Claude Code、Antigravity 三端模板，只依赖 Python 3 标准库。
+一份规则源正文，渲染成多个 AI 编程客户端各自的常驻规则入口。目前内置 Codex、Claude Code、Antigravity、DSH 四端模板，只依赖 Python 3 标准库。
 
 仓库里的 `CORE.md`、`INDEX.md`、`topics/`、`projects/` 是一套虚构的「独立开发者 Agent 规则库」，用来演示各项机制；接入自己的客户端时换成你的规则即可。
 
 ## 它解决什么问题
 
-同时用几个 Agent 客户端，每个客户端都有自己的规则文件：Codex 读 `~/.codex/AGENTS.md`，Claude Code 读 `~/.claude/CLAUDE.md`，Antigravity 读 `~/.gemini/config/rules/` 下的规则。用上几个月，通常会遇到三件事：
+同时用几个 Agent 客户端，每个客户端都有自己的规则文件：Codex 读 `~/.codex/AGENTS.md`，Claude Code 读 `~/.claude/CLAUDE.md`，Antigravity 读 `~/.gemini/config/rules/` 下的规则，DSH（[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)，DeepSeek 开源的 Agent 框架，命令行叫 `dsh`）读 `~/.dsh/AGENTS.md`。用上几个月，通常会遇到三件事：
 
-1. **互相矛盾**：在 Claude Code 里纠正过的习惯，Codex 还按旧规则做；三份文件各改各的，没人知道哪份是最新的。
+1. **互相矛盾**：在 Claude Code 里纠正过的习惯，Codex 还按旧规则做；几份文件各改各的，没人知道哪份是最新的。
 2. **越写越长**：每次「记住这条」都往文件末尾追加，常驻入口膨胀到几百行，每轮对话都要背着它，真正重要的规则反而被淹没。
 3. **旧规则回流**：删掉的规则又被某个客户端的私有记忆、或一次顺手的复制粘贴带回来。
 
-agent-wiki-engine 的做法：规则只在一个 git 仓库里维护一份，按锚点原位更新；常驻入口只放核心规则和路由表，专题细则留在原处按需读取；三端入口全部由模板生成，并用指纹防止覆盖别人改过的文件。
+agent-wiki-engine 的做法：规则只在一个 git 仓库里维护一份，按锚点原位更新；常驻入口只放核心规则和路由表，专题细则留在原处按需读取；四端入口全部由模板生成，并用指纹防止覆盖别人改过的文件。
 
 ## 实际效果
 
@@ -42,15 +42,19 @@ flowchart TB
     H1 -.->|"不通过"| X["拒绝提交"]
     H1 -->|"通过"| H2{{"post-commit：render --all"}}
     H2 --> M["adapters/*.tmpl 填入 CORE、INDEX、提交号"]
-    M --> F{"指纹比对 .local/render-state.json"}
+    M --> L{"入口上限：全局值，或 render.clients 按客户端单独设"}
+    L -.->|"任一入口超限"| K
+    L -->|"全部在上限内"| F{"指纹比对 .local/render-state.json"}
     F -.->|"入口被外部改过"| K["整体放弃，保留现场"]
-    F -->|"指纹一致或首次写入"| W["原子写入三端入口"]
+    F -->|"指纹一致或首次写入"| W["原子写入四端入口"]
     W --> C1["~/.codex/AGENTS.md"]
     W --> C2["~/.claude/CLAUDE.md"]
     W --> C3["~/.gemini/config/rules/agent-wiki-core.md"]
+    W --> C4["~/.dsh/AGENTS.md（多一段 DSH 工具提示）"]
     C1 -.->|"命中路由时读取"| T
     C2 -.-> T
     C3 -.-> T
+    C4 -.-> T
 ```
 
 ## 三条命令跑通演示
@@ -67,10 +71,10 @@ git clone https://github.com/davidLi17/agent-wiki-engine.git && cd agent-wiki-en
 # 1. 校验示例正文：容量、凭证、锚点、路由全部检查一遍
 python3 scripts/wiki.py check
 
-# 2. 渲染三端入口到临时目录，你的真实家目录不受影响
+# 2. 渲染四端入口到临时目录，你的真实家目录不受影响
 export DEMO="$(mktemp -d)" && python3 scripts/wiki.py --target-root "$DEMO" render --all
 
-# 3. 模拟有人手改了入口，再渲染一次：工具拒绝覆盖，三个入口都保持原样
+# 3. 模拟有人手改了入口，再渲染一次：工具拒绝覆盖，四个入口都保持原样
 echo "- 手工追加的一行" >> "$DEMO/.claude/CLAUDE.md" && python3 scripts/wiki.py --target-root "$DEMO" render --all
 ```
 
@@ -81,6 +85,7 @@ check ok
 rendered codex -> $DEMO/.codex/AGENTS.md
 rendered claude -> $DEMO/.claude/CLAUDE.md
 rendered agy -> $DEMO/.gemini/config/rules/agent-wiki-core.md
+rendered dsh -> $DEMO/.dsh/AGENTS.md
 客户端入口被其他进程修改，请先核对：$DEMO/.claude/CLAUDE.md
 ```
 
@@ -108,7 +113,7 @@ python3 scripts/wiki.py --target-root "$DEMO" dream-preview
 | `topics/*.md` | 通用专题，例如前端、发布、写作 | 否，命中路由时读取 |
 | `projects/**/*.md` | 某个项目专属的规则 | 否，命中路由时读取 |
 
-常驻入口只有 CORE 和 INDEX 两部分，专题细则留在原文件里，Agent 按路由表一次跳转去读。入口能从几百行降到几十行，靠的就是这一点。
+常驻入口由 CORE、INDEX 和模板里的少量固定文字组成，专题细则留在原文件里，Agent 按路由表一次跳转去读。入口能从几百行降到几十行，靠的就是这一点。
 
 ### 2. 按锚点 upsert，同一主题永远只有一份
 
@@ -119,7 +124,7 @@ python3 scripts/wiki.py upsert --file topics/ship-and-ops.md --anchor ops.deploy
   --title "部署" --body-file /tmp/new-deploy-rule.md --commit "remember(ops): 更新部署规则"
 ```
 
-- 找到同名锚点就原位替换这一段，找不到才追加到文件末尾，所以同一主题不会出现两条。
+- 找到同名锚点就原位替换这一段，标题行也换成本次的 `--title`；找不到才追加到文件末尾，所以同一主题不会出现两条。只改标题、正文不变，也算一次更新。
 - 写入前先在内存里拿「改后的全库」跑一遍 check，任何一项不通过就拒绝写入，磁盘文件保持原样。
 - 加 `--commit` 时要求工作区干净，写入后只提交这一个文件，提交会触发 hook 自动渲染。
 - 锚点只允许字母、数字、点、下划线和短横线，并且全库唯一。
@@ -140,11 +145,15 @@ python3 scripts/wiki.py upsert --file topics/ship-and-ops.md --anchor ops.deploy
 ```json
 "render": {
   "entry_max_lines": 65,
-  "entry_max_bytes": 6144,
+  "entry_max_bytes": 3072,
   "targets": {
     "codex": ".codex/AGENTS.md",
     "claude": ".claude/CLAUDE.md",
-    "agy": ".gemini/config/rules/agent-wiki-core.md"
+    "agy": ".gemini/config/rules/agent-wiki-core.md",
+    "dsh": ".dsh/AGENTS.md"
+  },
+  "clients": {
+    "dsh": { "entry_max_lines": 70, "entry_max_bytes": 4096 }
   }
 }
 ```
@@ -152,14 +161,17 @@ python3 scripts/wiki.py upsert --file topics/ship-and-ops.md --anchor ops.deploy
 - 渲染根目录用 `--target-root`（别名 `--home`）或环境变量 `AGENT_WIKI_HOME` 指定，默认是用户家目录。测试和演示一律指向临时目录。
 - `targets` 里只能写相对路径；绝对路径、`~` 开头或含 `..` 的路径会被拒绝，保证所有输出都落在渲染根目录下。
 - 配置了 `targets` 就以它为准：只写两个客户端，就只渲染两个。新增客户端时加一个模板和一行路径即可。
-- 每个入口有行数和字节上限（`entry_max_lines`、`entry_max_bytes`），任何一个超限，整次渲染失败，三端都不写。
+- 每个入口有行数和字节上限（`entry_max_lines`、`entry_max_bytes`），任何一个超限，整次渲染失败，所有入口都不写。
+- 某个客户端的入口需要更大或更小的上限时，在 `render.clients.<客户端名>` 里单独设，没设的项沿用全局值。示例正文渲染出的 Codex、Claude、Antigravity 入口约 47~51 行、2.3~2.4 KB，DSH 入口多一段工具提示，约 52 行、3.0 KB，超过全局的 3072 字节，所以单独放宽到 4096 字节。
 - 某个客户端需要暂停自动渲染时，把它的名字写进 `.local/disabled-clients.json`（例如 `["codex"]`）。
+
+**DSH 入口的固定段落**。四个模板都由「生成标记 + 标题 + CORE + 路由表 + 写入规则」组成，Antigravity 模板另有一段 `trigger: always_on` 头信息。DSH 模板在 CORE 和路由表之间多一段「DSH 工具使用提示」：这段是写死在 `adapters/dsh.tmpl` 里的固定文字，不来自源正文，也只出现在 DSH 入口。DSH 每轮对话都会带上这个入口，适合放每个 DSH 会话都要用、其他客户端用不上的工具提示，例如工具名以当前会话为准、参数报错按提示补齐、长命令放后台。示例里写的是通用提示，换成你自己在 DSH 里遇到的问题即可；改这段时直接改模板，提交后 hook 会重新渲染。
 
 ### 4. 原子写加指纹校验，防止覆盖别人改过的文件
 
 - **原子写**：先写同目录临时文件并 `fsync`，再用 `os.replace` 一次换上，进程中途被杀也不会留下半截入口。
 - **指纹记录**：每次渲染后，把每个目标文件的 sha256 按路径记到 `.local/render-state.json`。
-- **先核对、后写入**：下次渲染前逐个比对指纹，只要有一个入口被手工或其他工具改过，就整体放弃，三个入口一个都不写，等你核对后把手改内容挪回源正文。
+- **先核对、后写入**：下次渲染前逐个比对指纹，只要有一个入口被手工或其他工具改过，就整体放弃，所有入口一个都不写，等你核对后把手改内容挪回源正文。
 - **首次接管**：目标文件已存在、却没有本工具的渲染记录（比如你原来手写的 `CLAUDE.md`），默认拒绝覆盖；备份后加 `--adopt-existing` 接管。
 - **串行执行**：upsert 和 render 都持有 `.local/lock/wiki.lock` 的排他锁，多个 Agent 同时写入也会依次执行。
 
@@ -192,6 +204,7 @@ python3 scripts/wiki.py upsert --file topics/ship-and-ops.md --anchor ops.deploy
 | 锚点 | 全库锚点不能重复 |
 | 路由 | `INDEX.md` 引用的 `topics/`、`projects/` 文件必须存在 |
 | 软链 | 活动正文不能是软链 |
+| 入口上限（render 时检查） | 渲染出的每个入口按 `render.entry_max_lines`、`render.entry_max_bytes` 检查，`render.clients.<客户端名>` 可单独覆盖；任一入口超限，所有入口都不写 |
 | 暂存区（`--staged`） | 拒绝 `.local/`、`*.bak`、`*.jsonl`、二进制、非 UTF-8、超大文件和软链；直接读取暂存的 blob 再扫一遍凭证，并按暂存区内容重跑上面全部检查，工作区已改干净、暂存区里还留着密钥的情况也能拦住 |
 
 ### 7. git hook：提交前校验，提交后渲染
@@ -202,7 +215,7 @@ git config core.hooksPath .githooks
 
 - `pre-commit` 运行 `check --staged`，不通过就拒绝提交。
 - `post-commit` 运行 `render --all --quiet`；渲染失败不阻塞提交，只写下 `.local/pending-render` 标记，等你处理。
-- `git revert` 同样会产生新提交，所以回滚正文后，三端入口也跟着自动回滚。
+- `git revert` 同样会产生新提交，所以回滚正文后，四端入口也跟着自动回滚。
 - hook 默认渲染到家目录。只想试用时，先 `export AGENT_WIKI_HOME="$(mktemp -d)"` 再提交。
 
 ### 8. 其他命令
@@ -218,8 +231,8 @@ git config core.hooksPath .githooks
 .
 ├── CORE.md / INDEX.md        # 示例：常驻核心规则与路由表
 ├── topics/  projects/        # 示例：按需读取的专题页
-├── adapters/*.tmpl           # 三端入口模板
-├── meta/policy.json          # 容量上限、复核周期、渲染目标
+├── adapters/*.tmpl           # 四端入口模板（codex、claude、agy、dsh）
+├── meta/policy.json          # 容量上限、复核周期、渲染目标与按客户端的入口上限
 ├── meta/retired.json         # 示例：退役登记
 ├── .githooks/                # pre-commit 校验、post-commit 渲染
 ├── scripts/wiki.py           # 引擎：check / render / upsert / dream-preview / sync-bundle
@@ -231,9 +244,10 @@ git config core.hooksPath .githooks
 
 1. 把仓库克隆到固定位置，例如 `~/.agent-wiki`。
 2. 把 `CORE.md`、`INDEX.md`、`topics/`、`projects/` 换成你的规则，重写或清空 `meta/retired.json` 和 `policy.json` 里的复核条目，跑 `check` 直到通过。
-3. 先渲染到临时目录，确认三个入口的内容和长度符合预期。
-4. 备份现有的 `~/.codex/AGENTS.md`、`~/.claude/CLAUDE.md` 等文件，然后运行 `python3 scripts/wiki.py render --all --adopt-existing` 完成首次接管。
-5. 运行 `git config core.hooksPath .githooks`，之后每次提交都会自动校验和渲染。
+3. 在 `policy.json` 的 `render.targets` 里只保留你在用的客户端，例如没装 DSH 就删掉 `dsh` 这一行；如果用 DSH，把 `adapters/dsh.tmpl` 里的工具提示换成你自己的。
+4. 先渲染到临时目录，确认每个入口的内容和长度符合预期；超过上限时精简 CORE，或在 `render.clients` 里调整对应客户端的上限。
+5. 备份现有的 `~/.codex/AGENTS.md`、`~/.claude/CLAUDE.md`、`~/.dsh/AGENTS.md` 等文件，然后运行 `python3 scripts/wiki.py render --all --adopt-existing` 完成首次接管。
+6. 运行 `git config core.hooksPath .githooks`，之后每次提交都会自动校验和渲染。
 
 环境变量：
 
@@ -248,10 +262,10 @@ git config core.hooksPath .githooks
 python3 -m unittest discover -s tests -v
 ```
 
-共 35 个用例：
+共 38 个用例：
 
-- `tests/test_wiki.py`（24 个）：渲染、check 各检查项、upsert、提交与 revert 联动、dream-preview、sync-bundle、停用客户端、暂存区凭证拦截、入口被改后保留现场。
-- `tests/test_e2e.py`（7 个）：用仓库自带的示例正文渲染到临时目录，核对三端产物、二次渲染结果逐字节一致、入口被外部改过后拒绝覆盖、首次接管、自定义目标路径、拒绝越出渲染根目录的路径。
+- `tests/test_wiki.py`（25 个）：四端渲染、check 各检查项、upsert 新增与更新（含刷新标题）、提交与 revert 联动、dream-preview、sync-bundle、停用客户端、暂存区凭证拦截、入口被改后保留现场。
+- `tests/test_e2e.py`（9 个）：用仓库自带的示例正文渲染到临时目录，核对四端产物和 DSH 专属段落、二次渲染结果逐字节一致、入口被外部改过后拒绝覆盖、首次接管、按客户端设的上限超出时拒绝渲染、按客户端上限覆盖全局上限、自定义目标路径、拒绝越出渲染根目录的路径。
 - `tests/test_scan.py`（4 个）：脱敏扫描覆盖工作区、已删除的历史内容和提交身份。
 
 所有测试都在临时目录里运行，子进程的 `HOME` 也指向临时目录，不会写到真实的家目录。

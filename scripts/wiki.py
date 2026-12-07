@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""agent-wiki 工具：校验、渲染三端入口、原位更新、遗忘预览与离线同步。
+"""agent-wiki 工具：校验、渲染多端入口、原位更新、遗忘预览与离线同步。
 
 只依赖 Python 3 标准库。所有路径都可覆盖，便于单测、演示与跨机渲染：
 
 - 规则库根目录：--repo 或 AGENT_WIKI_REPO，默认是本脚本所在的仓库；
 - 渲染根目录：--target-root（别名 --home）或 AGENT_WIKI_HOME，默认是用户家目录；
-- 各客户端入口落在渲染根目录下的哪个相对路径：meta/policy.json 的 render.targets。
+- 各客户端入口落在渲染根目录下的哪个相对路径：meta/policy.json 的 render.targets；
+- 单个客户端的入口上限：meta/policy.json 的 render.clients.<客户端名>，未设置时用全局上限。
 """
 
 import argparse
@@ -44,7 +45,10 @@ DEFAULT_POLICY = {
             "codex": ".codex/AGENTS.md",
             "claude": ".claude/CLAUDE.md",
             "agy": ".gemini/config/rules/agent-wiki-core.md",
+            "dsh": ".dsh/AGENTS.md",
         },
+        # 客户端名 -> {"entry_max_lines", "entry_max_bytes"}，覆盖上面的全局入口上限。
+        "clients": {},
     },
 }
 
@@ -384,6 +388,15 @@ def output_path(home, rel):
     return Path(home) / rel
 
 
+def entry_limits(policy, client):
+    """返回某个客户端入口的 (行数上限, 字节上限)：render.clients.<客户端名> 优先，其次是全局值。"""
+    render_policy = policy.get("render", {})
+    client_policy = (render_policy.get("clients") or {}).get(client) or {}
+    lines = client_policy.get("entry_max_lines", render_policy.get("entry_max_lines", 104))
+    size = client_policy.get("entry_max_bytes", render_policy.get("entry_max_bytes", 6144))
+    return int(lines), int(size)
+
+
 @contextmanager
 def mutation_lock(repo):
     if os.environ.get("AGENT_WIKI_LOCK_HELD") == "1":
@@ -430,20 +443,20 @@ def render_locked(repo, home, policy, client="all", quiet=False, adopt_existing=
     state.setdefault("clients", {})
     state.setdefault("targets", {})
 
-    entry_limit = int(policy.get("render", {}).get("entry_max_lines", 104))
     rendered = {}
     for name in clients:
         template_path = repo / "adapters" / ("%s.tmpl" % name)
         if not template_path.exists():
             raise SystemExit("渲染失败：缺少模板 %s" % template_path)
         text = apply_template(read_text(template_path), values)
-        if count_lines(text) > entry_limit:
-            raise SystemExit("渲染失败：%s 入口 %d 行超过上限 %d" % (name, count_lines(text), entry_limit))
-        if byte_len(text) > int(policy.get("render", {}).get("entry_max_bytes", 6144)):
-            raise SystemExit("渲染失败：%s 入口体积超过上限" % name)
+        line_limit, byte_limit = entry_limits(policy, name)
+        if count_lines(text) > line_limit:
+            raise SystemExit("渲染失败：%s 入口 %d 行超过上限 %d" % (name, count_lines(text), line_limit))
+        if byte_len(text) > byte_limit:
+            raise SystemExit("渲染失败：%s 入口体积 %d 字节超过上限 %d" % (name, byte_len(text), byte_limit))
         rendered[name] = text
 
-    # 先逐个核对全部目标，任何一个不安全就整体放弃，保证三端要么一起更新、要么都不动。
+    # 先逐个核对全部目标，任何一个不安全就整体放弃，保证各端要么一起更新、要么都不动。
     for name, text in rendered.items():
         target = output_path(home, targets[name])
         if not target.exists():
@@ -516,7 +529,9 @@ def replace_section(text, anchor, title, body):
         if HEADING_RE.match(lines[index]):
             end = index
             break
-    merged = lines[: start + 1] + body_lines + [""] + lines[end:]
+    # 标题行一并刷新，锚点不变、标题跟随最新一次 upsert。
+    heading = "### %s · %s" % (anchor, title)
+    merged = lines[:start] + [heading] + body_lines + [""] + lines[end:]
     return "\n".join(merged).rstrip() + "\n"
 
 
@@ -751,7 +766,7 @@ def build_parser():
     check = sub.add_parser("check", help="校验容量、凭证、禁用词、锚点与索引")
     check.add_argument("--staged", action="store_true", help="额外检查暂存区")
 
-    render_cmd = sub.add_parser("render", help="渲染三端入口")
+    render_cmd = sub.add_parser("render", help="渲染各客户端入口")
     render_cmd.add_argument("--client", default="all", help="render.targets 中的客户端名，或 all")
     render_cmd.add_argument("--all", action="store_true", help="与 --client all 等价")
     render_cmd.add_argument("--quiet", action="store_true")

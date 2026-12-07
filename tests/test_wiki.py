@@ -139,19 +139,24 @@ class WikiTestCase(unittest.TestCase):
             self.assertIn("topics/web-frontend.md", text)
 
         state = self.render_state()
-        self.assertEqual(set(state["clients"]), {"codex", "claude", "agy"})
+        self.assertEqual(set(state["clients"]), {"codex", "claude", "agy", "dsh"})
+        dsh = (self.home / ".dsh" / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("# 全局规则（DSH）", dsh)
+        self.assertIn("topics/web-frontend.md", dsh)
         self.assertEqual(state["source_sha"], self.git("rev-parse", "--short", "HEAD").stdout.strip())
 
     def test_render_single_client(self):
         shutil.rmtree(self.home / ".codex", ignore_errors=True)
         shutil.rmtree(self.home / ".claude", ignore_errors=True)
         shutil.rmtree(self.home / ".gemini", ignore_errors=True)
+        shutil.rmtree(self.home / ".dsh", ignore_errors=True)
         result = self.wiki("render", "--client", "agy", "--quiet")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "")
         self.assertTrue((self.home / ".gemini" / "config" / "rules" / "agent-wiki-core.md").exists())
         self.assertFalse((self.home / ".codex" / "AGENTS.md").exists())
         self.assertFalse((self.home / ".claude" / "CLAUDE.md").exists())
+        self.assertFalse((self.home / ".dsh" / "AGENTS.md").exists())
 
     def test_render_max_core_and_index(self):
         core = ["# 核心"] + ["- 规则 %d" % i for i in range(1, 22)]
@@ -167,6 +172,7 @@ class WikiTestCase(unittest.TestCase):
         shutil.rmtree(self.home / ".codex", ignore_errors=True)
         shutil.rmtree(self.home / ".claude", ignore_errors=True)
         shutil.rmtree(self.home / ".gemini", ignore_errors=True)
+        shutil.rmtree(self.home / ".dsh", ignore_errors=True)
         policy_path = self.repo / "meta" / "policy.json"
         policy = json.loads(policy_path.read_text(encoding="utf-8"))
         policy["render"]["entry_max_lines"] = 5
@@ -176,6 +182,7 @@ class WikiTestCase(unittest.TestCase):
         self.assertFalse((self.home / ".codex" / "AGENTS.md").exists())
         self.assertFalse((self.home / ".claude" / "CLAUDE.md").exists())
         self.assertFalse((self.home / ".gemini" / "config" / "rules" / "agent-wiki-core.md").exists())
+        self.assertFalse((self.home / ".dsh" / "AGENTS.md").exists())
 
     def test_render_rejects_missing_core(self):
         (self.repo / "CORE.md").unlink()
@@ -269,6 +276,30 @@ class WikiTestCase(unittest.TestCase):
         self.assertIn("优先 useMemoizedFn", text)
         self.assertNotIn("优先 useRequest", text)
         self.assertEqual(len(text.splitlines()), after_add)
+
+    def test_upsert_refreshes_title(self):
+        path = self.repo / "topics" / "web-frontend.md"
+        result = self.wiki(
+            "upsert", "--file", "topics/web-frontend.md", "--anchor", "frontend.log-prefix",
+            "--title", "调试日志前缀", "--body", "- 调试日志使用 `[notelet]` 前缀，提交前清理。",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        text = path.read_text(encoding="utf-8")
+        self.assertIn("### frontend.log-prefix · 调试日志前缀\n", text)
+        self.assertNotIn("· 日志前缀", text)
+        self.assertEqual(text.count("### frontend.log-prefix"), 1)
+        self.assertIn("提交前清理", text)
+
+        # 正文不变、只改标题，也算一次更新。
+        result = self.wiki(
+            "upsert", "--file", "topics/web-frontend.md", "--anchor", "frontend.log-prefix",
+            "--title", "日志前缀", "--body", "- 调试日志使用 `[notelet]` 前缀，提交前清理。",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("upserted", result.stdout)
+        text = path.read_text(encoding="utf-8")
+        self.assertIn("### frontend.log-prefix · 日志前缀\n", text)
+        self.assertNotIn("调试日志前缀", text)
 
     def test_upsert_retired_and_force_revive(self):
         (self.repo / "meta" / "retired.json").write_text(

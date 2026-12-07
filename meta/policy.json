@@ -51,11 +51,18 @@
   },
   "render": {
     "entry_max_lines": 65,
-    "entry_max_bytes": 6144,
+    "entry_max_bytes": 3072,
     "targets": {
       "codex": ".codex/AGENTS.md",
       "claude": ".claude/CLAUDE.md",
-      "agy": ".gemini/config/rules/agent-wiki-core.md"
+      "agy": ".gemini/config/rules/agent-wiki-core.md",
+      "dsh": ".dsh/AGENTS.md"
+    },
+    "clients": {
+      "dsh": {
+        "entry_max_lines": 70,
+        "entry_max_bytes": 4096
+      }
     }
   },
   "dream": {
