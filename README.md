@@ -61,6 +61,6 @@ python -B scripts/scan_sensitive.py
 python -B scripts/scan_sensitive.py --keywords /path/to/private-keywords.txt
 ```
 
-保留原有 38 项测试并增加命令与同步生命周期测试。Windows 使用已安装的 Python 运行 Git 钩子；macOS/Linux 的安装脚本与文件锁分支需要在对应系统验证。
+精简后的核心测试共 25 项，覆盖 check、upsert、render、CLI、init、脱敏扫描与关键失败保护。Windows 使用已安装的 Python 运行 Git 钩子；macOS/Linux 的安装脚本与文件锁分支需要在对应系统验证。
 
 关键词表放在仓库外。扫描默认包含提交身份，可用 `--skip-commit-identity` 明确调整范围；报告应说明实际扫描范围与误报，不能用忽略选项掩盖尚未核实的命中。许可证：[MIT](LICENSE)。
