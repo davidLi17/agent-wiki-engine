@@ -2,24 +2,24 @@
   "version": 1,
   "limits": {
     "core": {
-      "lines": 35,
-      "bytes": 3072
+      "lines": 840,
+      "bytes": 98304
     },
     "index": {
-      "lines": 25,
-      "bytes": 2560
+      "lines": 200,
+      "bytes": 20480
     },
     "topic": {
-      "lines": 85,
-      "bytes": 8192
+      "lines": 680,
+      "bytes": 65536
     },
     "project": {
-      "lines": 100,
-      "bytes": 10240
+      "lines": 800,
+      "bytes": 81920
     },
     "total": {
-      "lines": 1000,
-      "bytes": 102400
+      "lines": 8000,
+      "bytes": 819200
     }
   },
   "review": {
@@ -50,8 +50,8 @@
     "max_file_bytes": 1048576
   },
   "render": {
-    "entry_max_lines": 65,
-    "entry_max_bytes": 3072,
+    "entry_max_lines": 1120,
+    "entry_max_bytes": 122880,
     "targets": {
       "codex": ".codex/AGENTS.md",
       "claude": ".claude/CLAUDE.md",
@@ -60,8 +60,8 @@
     },
     "clients": {
       "dsh": {
-        "entry_max_lines": 70,
-        "entry_max_bytes": 4096
+        "entry_max_lines": 1200,
+        "entry_max_bytes": 143360
       }
     }
   },

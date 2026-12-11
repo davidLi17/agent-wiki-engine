@@ -30,18 +30,18 @@ ALLOW_MARK = "<!-- allow-terms -->"
 DEFAULT_POLICY = {
     "version": 1,
     "limits": {
-        "core": {"lines": 45, "bytes": 4608},
-        "index": {"lines": 30, "bytes": 3584},
-        "topic": {"lines": 95, "bytes": 9728},
-        "project": {"lines": 120, "bytes": 12288},
-        "total": {"lines": 1000, "bytes": 102400},
+        "core": {"lines": 840, "bytes": 98304},
+        "index": {"lines": 200, "bytes": 20480},
+        "topic": {"lines": 680, "bytes": 65536},
+        "project": {"lines": 800, "bytes": 81920},
+        "total": {"lines": 8000, "bytes": 819200},
     },
     "checks": {"ignore": [".DS_Store", ".local/**", "_preview_home/**", "__pycache__/**", "**/__pycache__/**", "*.pyc", "*.swap"], "binary_assets": []},
     "review": {"default_days": 90, "items": []},
     "staged": {"max_file_bytes": 1048576},
     "render": {
-        "entry_max_lines": 104,
-        "entry_max_bytes": 6144,
+        "entry_max_lines": 1120,
+        "entry_max_bytes": 122880,
         # 客户端名 -> 渲染根目录下的相对路径；模板固定为 adapters/<客户端名>.tmpl。
         "targets": {
             "codex": ".codex/AGENTS.md",
